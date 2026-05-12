@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AL's Food Safety Adventure</title>
+  <style>
+    :root {
+      --ink: #12332c;
+      --cream: #fff8e8;
+      --mint: #bdf4dc;
+      --coffee: #7a4f31;
+      --green: #0b8f5a;
+      --red: #c73b31;
+      --blue: #2362a6;
+      --gold: #f6bd38;
+      --panel: rgba(255, 248, 232, 0.94);
+      --shadow: 0 18px 45px rgba(22, 45, 38, 0.25);
+      --app-height: 100vh;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      height: 100%;
+      overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: var(--app-height);
+      overflow: hidden;
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Verdana", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(246, 189, 56, 0.36), transparent 28%),
+        radial-gradient(circle at 82% 10%, rgba(78, 196, 188, 0.32), transparent 26%),
+        linear-gradient(160deg, #dff8e7 0%, #fff2cb 48%, #c8ecea 100%);
+    }
+
+    .shell {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: var(--app-height);
+      padding: 12px;
+    }
+
+    .game-card {
+      position: relative;
+      width: min(100%, 1040px);
+      aspect-ratio: 16 / 9;
+      max-height: calc(100vh - 24px);
+      border: 6px solid #fff7d4;
+      border-radius: 28px;
+      overflow: hidden;
+      background: #9ee9f5;
+      box-shadow: var(--shadow), inset 0 0 0 3px rgba(18, 51, 44, 0.1);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 14px 14px auto 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .rotate-hint {
+      position: absolute;
+      left: 50%;
+      top: 82px;
+      z-index: 4;
+      display: none;
+      width: min(86vw, 420px);
+      transform: translateX(-50%);
+      padding: 10px 14px;
+      border-radius: 16px;
+      color: #12332c;
+      background: rgba(255, 248, 232, 0.92);
+      box-shadow: 0 10px 22px rgba(18, 51, 44, 0.18);
+      font-size: 0.92rem;
+      font-weight: 900;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .hud-chip, .hud button {
+      border: 0;
+      border-radius: 18px;
+      background: rgba(255, 248, 232, 0.9);
+      color: var(--ink);
+      box-shadow: 0 6px 18px rgba(18, 51, 44, 0.16);
+      font-weight: 800;
+    }
+
+    .hud-chip {
+      padding: 10px 14px;
+      min-width: 132px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-chip small {
+      display: block;
+      color: #38675c;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .volume-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 18px;
+      background: rgba(255, 248, 232, 0.9);
+      box-shadow: 0 6px 18px rgba(18, 51, 44, 0.16);
+      font-size: 0.85rem;
+      font-weight: 900;
+    }
+
+    .volume-control input {
+      width: 92px;
+      accent-color: var(--green);
+    }
+
+    button {
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .hud button {
+      min-width: 78px;
+      padding: 11px 13px;
+    }
+
+    .hud button:hover, .answer:hover, .primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.04);
+    }
+
+    .popup {
+      position: absolute;
+      left: 50%;
+      top: 84px;
+      transform: translateX(-50%);
+      z-index: 4;
+      max-width: min(78%, 640px);
+      padding: 12px 18px;
+      border-radius: 18px;
+      color: white;
+      font-weight: 900;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 160ms ease, transform 160ms ease;
+      box-shadow: 0 12px 26px rgba(18, 51, 44, 0.25);
+      pointer-events: none;
+    }
+
+    .popup.show {
+      opacity: 1;
+      transform: translate(-50%, -4px);
+    }
+
+    .popup.good { background: var(--green); }
+    .popup.bad { background: var(--red); }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        linear-gradient(180deg, rgba(18, 51, 44, 0.28), rgba(18, 51, 44, 0.08)),
+        rgba(255, 248, 232, 0.16);
+      backdrop-filter: blur(5px);
+    }
+
+    .overlay.active { display: flex; }
+
+    .panel {
+      width: min(680px, 100%);
+      padding: clamp(20px, 4vw, 38px);
+      border: 4px solid #fff2bd;
+      border-radius: 30px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    h1, h2 {
+      margin: 0 0 12px;
+      color: #16463c;
+      line-height: 1.02;
+    }
+
+    h1 { font-size: clamp(2rem, 6vw, 4.8rem); }
+    h2 { font-size: clamp(1.55rem, 4vw, 3rem); }
+
+    p {
+      margin: 10px auto;
+      max-width: 56ch;
+      font-size: clamp(1rem, 2vw, 1.18rem);
+      line-height: 1.45;
+    }
+
+    .primary, .answer {
+      border: 0;
+      border-radius: 18px;
+      color: white;
+      font-weight: 900;
+      box-shadow: 0 10px 22px rgba(18, 51, 44, 0.22);
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+
+    .primary {
+      margin-top: 18px;
+      padding: 14px 24px;
+      background: linear-gradient(135deg, var(--green), #087c75);
+      font-size: 1.1rem;
+    }
+
+    .answers {
+      display: grid;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .answer {
+      padding: 13px 16px;
+      background: var(--blue);
+      text-align: left;
+    }
+
+    .answer.correct { background: var(--green); }
+    .answer.wrong { background: var(--red); }
+
+    .mobile-controls {
+      position: absolute;
+      inset: auto 14px 14px 14px;
+      z-index: 3;
+      display: none;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .pad {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .pad button {
+      width: 58px;
+      height: 58px;
+      border: 0;
+      border-radius: 18px;
+      color: white;
+      background: rgba(22, 70, 60, 0.78);
+      font-size: 1.5rem;
+      font-weight: 900;
+      box-shadow: 0 8px 18px rgba(18, 51, 44, 0.2);
+    }
+
+    .pad button:active, .pad button.is-held {
+      background: rgba(11, 143, 90, 0.92);
+      transform: translateY(2px) scale(0.98);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    @media (max-width: 760px), (pointer: coarse) {
+      .shell { padding: 0; }
+      .game-card {
+        width: 100vw;
+        height: var(--app-height);
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+        aspect-ratio: auto;
+      }
+      .hud {
+        inset: calc(8px + var(--safe-top)) 8px auto 8px;
+        align-items: center;
+        gap: 6px;
+      }
+      .hud-chip {
+        min-width: auto;
+        padding: 7px 9px;
+        border-radius: 14px;
+        font-size: 0.84rem;
+        line-height: 1.1;
+      }
+      .hud-chip:first-child { max-width: 45vw; }
+      .hud-chip small { font-size: 0.62rem; }
+      .hud-actions { gap: 6px; }
+      .volume-control {
+        gap: 5px;
+        padding: 7px 8px;
+        border-radius: 14px;
+        font-size: 0.72rem;
+      }
+      .volume-control input { width: 58px; }
+      .hud-actions button {
+        min-width: 54px;
+        padding: 9px 8px;
+        border-radius: 14px;
+        font-size: 0.78rem;
+      }
+      .popup {
+        top: calc(58px + var(--safe-top));
+        max-width: 92vw;
+        padding: 10px 12px;
+        border-radius: 14px;
+        font-size: 0.9rem;
+      }
+      .mobile-controls {
+        display: flex;
+        inset: auto 14px calc(14px + var(--safe-bottom)) 14px;
+      }
+      .pad {
+        gap: 12px;
+        padding: 8px;
+        border-radius: 24px;
+        background: rgba(255, 248, 232, 0.28);
+        backdrop-filter: blur(3px);
+      }
+      .pad button {
+        width: clamp(64px, 15vw, 86px);
+        height: clamp(64px, 15vw, 86px);
+        border-radius: 24px;
+        font-size: clamp(1.65rem, 5vw, 2.3rem);
+      }
+      .overlay {
+        padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+        overflow-y: auto;
+      }
+      .panel {
+        border-radius: 22px;
+        padding: 18px;
+      }
+      h1 { font-size: clamp(2rem, 10vw, 3.2rem); }
+      h2 { font-size: clamp(1.5rem, 8vw, 2.4rem); }
+      p { font-size: 0.98rem; }
+      .primary, .answer {
+        min-height: 50px;
+        border-radius: 16px;
+      }
+    }
+
+    @media (max-width: 760px) and (orientation: portrait) {
+      .rotate-hint { display: block; }
+      .hud { inset: calc(8px + var(--safe-top)) 8px auto 8px; }
+      .mobile-controls {
+        inset: auto 10px calc(10px + var(--safe-bottom)) 10px;
+      }
+      .pad button {
+        width: clamp(58px, 18vw, 76px);
+        height: clamp(58px, 18vw, 76px);
+      }
+    }
+
+    @media (max-height: 430px) and (pointer: coarse) {
+      .hud-chip small { display: none; }
+      .hud-chip { padding: 7px 10px; }
+      .mobile-controls {
+        inset: auto 10px calc(8px + var(--safe-bottom)) 10px;
+      }
+      .pad {
+        padding: 5px;
+        gap: 8px;
+      }
+      .pad button {
+        width: 58px;
+        height: 58px;
+        border-radius: 19px;
+      }
+      .popup {
+        top: calc(48px + var(--safe-top));
+        font-size: 0.84rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="game-card" aria-label="AL's Food Safety Adventure game">
+      <canvas id="game" width="960" height="540"></canvas>
+
+      <div class="hud" aria-live="polite">
+        <div class="hud-chip"><small>Level</small><span id="levelText">Handwash Hills</span></div>
+        <div class="hud-chip"><small>Score</small><span id="scoreText">0</span></div>
+        <div class="hud-actions">
+          <label class="volume-control" for="musicVolume">
+            Vol
+            <input id="musicVolume" type="range" min="0" max="100" value="22" aria-label="Music volume">
+          </label>
+          <button id="musicBtn" type="button" aria-pressed="true">Music On</button>
+          <button id="pauseBtn" type="button">Pause</button>
+          <button id="restartBtn" type="button">Restart</button>
+        </div>
+      </div>
+
+      <div id="popup" class="popup" role="status"></div>
+      <div class="rotate-hint">Tip: rotate your phone sideways for the best platform-jumping view.</div>
+
+      <div class="mobile-controls" aria-label="Touch controls">
+        <div class="pad">
+          <button type="button" data-touch="left" aria-label="Move left">‹</button>
+          <button type="button" data-touch="right" aria-label="Move right">›</button>
+        </div>
+        <div class="pad">
+          <button type="button" data-touch="roll" aria-label="Roll or duck">↓</button>
+          <button type="button" data-touch="jump" aria-label="Jump">↑</button>
+        </div>
+      </div>
+
+      <div id="startOverlay" class="overlay active">
+        <div class="panel">
+          <h1>AL's Food Safety Adventure</h1>
+          <p>Run, jump, roll, and collect safe café practices while dodging unsafe habits. No logos, just cheerful food-safety hero energy.</p>
+          <p><strong>Controls:</strong> Arrow keys or WASD to move. Space to jump. Down/S to roll under high hazards.</p>
+          <button id="startBtn" class="primary" type="button">Start Adventure</button>
+        </div>
+      </div>
+
+      <div id="questionOverlay" class="overlay">
+        <div class="panel">
+          <h2 id="questionTitle">Food Safety Check</h2>
+          <p id="questionText"></p>
+          <div id="answers" class="answers"></div>
+        </div>
+      </div>
+
+      <div id="finalOverlay" class="overlay">
+        <div class="panel">
+          <h2>Food Safety Champion!</h2>
+          <p id="finalText"></p>
+          <button id="playAgainBtn" class="primary" type="button">Play Again</button>
+        </div>
+      </div>
+
+      <p class="sr-only" id="a11yStatus" aria-live="assertive"></p>
+      <audio id="bgMusic" src="game-assets/ascending-cloud-citadel.mp3" loop preload="auto"></audio>
+      <audio id="coinSfx" src="game-assets/coin.mp3" preload="auto"></audio>
+      <audio id="jumpSfx" src="game-assets/jump.mp3" preload="auto"></audio>
+      <audio id="errorSfx" src="game-assets/error-or-wrong-answer.mp3" preload="auto"></audio>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const levelText = document.getElementById("levelText");
+    const scoreText = document.getElementById("scoreText");
+    const popup = document.getElementById("popup");
+    const a11yStatus = document.getElementById("a11yStatus");
+    const startOverlay = document.getElementById("startOverlay");
+    const questionOverlay = document.getElementById("questionOverlay");
+    const finalOverlay = document.getElementById("finalOverlay");
+    const questionTitle = document.getElementById("questionTitle");
+    const questionText = document.getElementById("questionText");
+    const answers = document.getElementById("answers");
+    const bgMusic = document.getElementById("bgMusic");
+    const musicBtn = document.getElementById("musicBtn");
+    const musicVolume = document.getElementById("musicVolume");
+    const sfx = {
+      coin: document.getElementById("coinSfx"),
+      jump: document.getElementById("jumpSfx"),
+      error: document.getElementById("errorSfx")
+    };
+    const art = {
+      bg: new Image(),
+      al: new Image(),
+      icons: new Image(),
+      platforms: new Image()
+    };
+    art.bg.src = "game-assets/cafe-world-bg.webp";
+    art.al.src = "game-assets/al-sprite-sheet.webp";
+    art.icons.src = "game-assets/food-safety-icons.webp";
+    art.platforms.src = "game-assets/platforms.webp";
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const groundY = 444;
+    const keys = new Set();
+    const touchCodes = new Map();
+    let rafId = 0;
+    let lastTime = 0;
+    let levelIndex = 0;
+    let score = 0;
+    let cameraX = 0;
+    let gameState = "start";
+    let popupTimer = 0;
+    let musicEnabled = true;
+    bgMusic.volume = 0.22;
+    Object.values(sfx).forEach(sound => { sound.volume = 0.68; });
+
+    const alFrameBounds = [
+      { sx: 28, sy: 119, sw: 331, sh: 519 },
+      { sx: 388, sy: 146, sw: 336, sh: 465 },
+      { sx: 724, sy: 141, sw: 328, sh: 487 },
+      { sx: 1087, sy: 73, sw: 335, sh: 495 },
+      { sx: 1461, sy: 130, sw: 334, sh: 511 },
+      { sx: 1814, sy: 157, sw: 318, sh: 482 }
+    ];
+
+    const platformBounds = [
+      { sx: 81, sy: 79, sw: 1611, sh: 143 },
+      { sx: 77, sy: 222, sw: 1618, sh: 200 },
+      { sx: 80, sy: 491, sw: 1612, sh: 117 },
+      { sx: 78, sy: 673, sw: 1618, sh: 140 }
+    ];
+
+    const levelMusic = [
+      "game-assets/ascending-cloud-citadel.mp3",
+      "game-assets/below-the-iron-tiles.mp3",
+      "game-assets/molten-ascent.mp3",
+      "game-assets/ascending-cloud-citadel.mp3"
+    ];
+
+    const levels = [
+      {
+        name: "Handwash Hills",
+        palette: ["#a6eff6", "#def7d6", "#7bc56f"],
+        environment: "handwash",
+        message: "Wash only at handwash sinks after contamination.",
+        question: "According to the manual, when must AL wash hands?",
+        answers: [
+          ["After touching face/hair, trash, dirty dishes, cleaning tasks, or anything that may contaminate hands", true],
+          ["Only before opening the store", false],
+          ["Sanitizer can replace handwashing whenever AL is busy", false]
+        ],
+        good: [["🧼", "Soap", 0], ["💧", "Water", 1], ["🧻", "Paper towels", 2], ["🚰", "Handwash sign", 3]],
+        bad: [["💇", "Touched hair", 15], ["🗑️", "Touched trash", 12], ["🤧", "Touched face", 13], ["🚫", "Skipped sink", 15]]
+      },
+      {
+        name: "Cross-Contam Café",
+        palette: ["#bde9f2", "#fff0bb", "#a87948"],
+        environment: "cross",
+        message: "Use clean, sanitized, separated tools.",
+        question: "Which action best prevents cross-contamination?",
+        answers: [
+          ["Store and use clean food-contact tools separately from dirty or non-food-contact tools", true],
+          ["Use the same wiping cloth on every surface if it looks clean", false],
+          ["Rinse a dirty utensil quickly and keep using it", false]
+        ],
+        good: [["🍴", "Clean utensils", 4], ["🥛", "Sanitized pitcher", 5], ["🧽", "Clean cloth", 6], ["🧰", "Separate tools", 7]],
+        bad: [["🟫", "Dirty rag", 12], ["🥄", "Shared utensil", 13], ["🥩", "Raw-to-ready risk", 15]]
+      },
+      {
+        name: "Allergen Alley",
+        palette: ["#c4f1e4", "#ffe1b7", "#d99558"],
+        environment: "allergen",
+        message: "Never guess and never guarantee allergen-free.",
+        question: "What should AL do for a customer asking about allergens?",
+        answers: [
+          ["Provide ingredient/allergen information and use clean allergen-kit tools where required", true],
+          ["Promise the drink is allergen-free after rinsing shared tools", false],
+          ["Guess from memory if the cafe is busy", false]
+        ],
+        good: [["🏷️", "Labeled ingredient", 8], ["📋", "Allergen card", 9], ["🔪", "Separate prep tool", 10]],
+        bad: [["❔", "Unlabeled ingredient", 14], ["🥄", "Shared spoon", 13], ["🧴", "Mystery bottle", 14]]
+      },
+      {
+        name: "Temp Tunnel",
+        palette: ["#9fddff", "#f9d287", "#6d8d9d"],
+        environment: "temp",
+        message: "Measure TCS food; do not guess temperature.",
+        question: "What temperature rule keeps TCS food out of danger?",
+        answers: [
+          ["Keep it at 5°C or below, or 60°C or above, and verify with a thermometer", true],
+          ["If it feels cool outside the package, it is safe", false],
+          ["Unmarked food can stay out until the end of the rush", false]
+        ],
+        good: [["🌡️", "Thermometer", 11], ["🥛", "Chilled milk", 5], ["❄️", "Safe storage", 8], ["🔥", "Hot hold", 11]],
+        bad: [["🥛", "Warm milk left out", 15], ["⚠️", "Danger zone", 15], ["🚫", "No temp check", 15]]
+      }
+    ];
+
+    const player = {
+      x: 80,
+      y: groundY - 92,
+      w: 58,
+      h: 92,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+      invuln: 0,
+      rolling: false,
+      facing: 1
+    };
+
+    let entities = [];
+    let platforms = [];
+
+    function syncViewportHeight() {
+      document.documentElement.style.setProperty("--app-height", `${window.innerHeight}px`);
+    }
+
+    function playSfx(name) {
+      const base = sfx[name];
+      if (!base) return;
+      const sound = base.cloneNode(true);
+      sound.volume = base.volume;
+      sound.play().catch(() => {});
+    }
+
+    function playerHitbox() {
+      const roll = player.rolling && player.grounded;
+      return {
+        x: player.x + 10,
+        y: player.y + (roll ? 42 : 12),
+        w: player.w - 20,
+        h: roll ? 36 : player.h - 18
+      };
+    }
+
+    function makeLevel(index) {
+      const level = levels[index];
+      const spacing = 210;
+      const length = 2440;
+      const made = [];
+      for (let i = 0; i < 10; i++) {
+        const isBad = i % 4 === 2 || i % 7 === 5;
+        const source = isBad ? level.bad[i % level.bad.length] : level.good[i % level.good.length];
+        const hazardMode = isBad && i % 2 === 0 ? "jump" : isBad ? "roll" : "collect";
+        const y = hazardMode === "jump"
+          ? groundY - 30
+          : hazardMode === "roll"
+            ? groundY - 118
+            : groundY - 112 - (i % 3 === 1 ? 54 : 0);
+        made.push({
+          x: 260 + i * spacing,
+          y,
+          r: isBad ? 24 : 25,
+          emoji: source[0],
+          label: source[1],
+          icon: source[2],
+          type: isBad ? "bad" : "good",
+          dodge: hazardMode,
+          taken: false,
+          bob: Math.random() * Math.PI * 2
+        });
+      }
+
+      platforms = [
+        { x: 420, y: groundY - 86, w: 150, h: 18 },
+        { x: 850, y: groundY - 130, w: 160, h: 18 },
+        { x: 1260, y: groundY - 86, w: 150, h: 18 },
+        { x: 1750, y: groundY - 125, w: 180, h: 18 },
+        { x: 2140, y: groundY - 90, w: 170, h: 18 }
+      ];
+
+      entities = made;
+      player.x = 80;
+      player.y = groundY - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.grounded = true;
+      player.invuln = 0;
+      player.rolling = false;
+      player.facing = 1;
+      cameraX = 0;
+      level.length = length + index * 220;
+      syncLevelMusic();
+      updateHud();
+      showPopup(level.message, "good", 2600);
+    }
+
+    function updateHud() {
+      levelText.textContent = levels[levelIndex].name;
+      scoreText.textContent = score;
+    }
+
+    function showPopup(text, kind, ms = 1200) {
+      popup.textContent = text;
+      popup.className = `popup ${kind} show`;
+      a11yStatus.textContent = text;
+      popupTimer = ms;
+    }
+
+    function updateMusicButton() {
+      musicBtn.textContent = musicEnabled ? "Music On" : "Music Off";
+      musicBtn.setAttribute("aria-pressed", String(musicEnabled));
+    }
+
+    function ensureMusic() {
+      if (!musicEnabled || gameState !== "playing") return;
+      syncLevelMusic();
+      bgMusic.play().catch(() => {
+        showPopup("Tap Music On if your browser blocks sound.", "bad", 1600);
+      });
+    }
+
+    function pauseMusic() {
+      bgMusic.pause();
+    }
+
+    function toggleMusic() {
+      musicEnabled = !musicEnabled;
+      updateMusicButton();
+      if (musicEnabled) ensureMusic();
+      else pauseMusic();
+    }
+
+    function updateMusicVolume() {
+      bgMusic.volume = Number(musicVolume.value) / 100;
+    }
+
+    function syncLevelMusic() {
+      const nextSrc = levelMusic[levelIndex] || levelMusic[0];
+      if (!bgMusic.src.endsWith(nextSrc)) {
+        bgMusic.src = nextSrc;
+        bgMusic.load();
+      }
+      updateMusicVolume();
+    }
+
+    function setState(next) {
+      gameState = next;
+      startOverlay.classList.toggle("active", next === "start");
+      questionOverlay.classList.toggle("active", next === "question");
+      finalOverlay.classList.toggle("active", next === "final");
+      document.getElementById("pauseBtn").textContent = next === "paused" ? "Resume" : "Pause";
+      if (next === "playing") ensureMusic();
+      else pauseMusic();
+    }
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function collect(entity) {
+      entity.taken = true;
+      if (entity.type === "good") {
+        score += 10;
+        playSfx("coin");
+        showPopup(`+10 ${entity.label}: safe choice!`, "good");
+      } else {
+        score -= 10;
+        playSfx("error");
+        player.invuln = 650;
+        showPopup(`-10 ${entity.label}: pause and correct it.`, "bad");
+      }
+      updateHud();
+    }
+
+    function update(dt) {
+      if (popupTimer > 0) {
+        popupTimer -= dt;
+        if (popupTimer <= 0) popup.classList.remove("show");
+      }
+      if (gameState !== "playing") return;
+
+      const left = keys.has("ArrowLeft") || keys.has("KeyA");
+      const right = keys.has("ArrowRight") || keys.has("KeyD");
+      const jump = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW");
+      const roll = keys.has("ArrowDown") || keys.has("KeyS");
+      player.rolling = roll && player.grounded;
+      const speed = player.rolling ? 0.22 : 0.31;
+      const friction = player.grounded ? 0.82 : 0.94;
+
+      if (left) player.vx -= speed * dt;
+      if (right) player.vx += speed * dt;
+      if (left) player.facing = -1;
+      if (right) player.facing = 1;
+      player.vx *= friction;
+      player.vx = Math.max(-4.7, Math.min(4.7, player.vx));
+
+      if (jump && player.grounded && !player.rolling) {
+        player.vy = -12.2;
+        player.grounded = false;
+        playSfx("jump");
+      }
+
+      player.vy += 0.55;
+      player.x += player.vx;
+      player.y += player.vy;
+
+      player.x = Math.max(20, Math.min(levels[levelIndex].length - 70, player.x));
+      player.grounded = false;
+
+      const floor = { x: -9999, y: groundY, w: 99999, h: 80 };
+      for (const p of [floor, ...platforms]) {
+        const feet = { x: player.x + 8, y: player.y + player.h - 8, w: player.w - 16, h: 14 };
+        if (player.vy >= 0 && rectsOverlap(feet, p) && player.y + player.h - player.vy <= p.y + 14) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+        }
+      }
+
+      if (player.invuln > 0) player.invuln -= dt;
+
+      for (const e of entities) {
+        if (e.taken) continue;
+        const box = e.dodge === "jump"
+          ? { x: e.x - e.r, y: e.y - e.r + 8, w: e.r * 2, h: e.r * 1.7 }
+          : e.dodge === "roll"
+            ? { x: e.x - e.r, y: e.y - e.r, w: e.r * 2, h: e.r * 1.8 }
+            : { x: e.x - e.r, y: e.y - e.r, w: e.r * 2, h: e.r * 2 };
+        if (rectsOverlap(playerHitbox(), box) && (e.type === "good" || player.invuln <= 0)) collect(e);
+      }
+
+      if (player.x > levels[levelIndex].length - 135) askQuestion();
+      cameraX += (player.x - cameraX - W * 0.34) * 0.08;
+      cameraX = Math.max(0, Math.min(levels[levelIndex].length - W, cameraX));
+    }
+
+    function askQuestion() {
+      setState("question");
+      const level = levels[levelIndex];
+      questionTitle.textContent = `${level.name} Check`;
+      questionText.textContent = level.question;
+      answers.innerHTML = "";
+      level.answers.forEach(([text, correct]) => {
+        const button = document.createElement("button");
+        button.className = "answer";
+        button.type = "button";
+        button.textContent = text;
+        button.addEventListener("click", () => {
+          button.classList.add(correct ? "correct" : "wrong");
+          if (correct) {
+            score += 20;
+            playSfx("coin");
+            updateHud();
+            showPopup("+20 Correct answer!", "good");
+            setTimeout(nextLevel, 650);
+          } else {
+            score -= 10;
+            playSfx("error");
+            updateHud();
+            showPopup("-10 Try the safer answer.", "bad");
+          }
+        });
+        answers.appendChild(button);
+      });
+    }
+
+    function nextLevel() {
+      if (levelIndex >= levels.length - 1) {
+        document.getElementById("finalText").textContent =
+          `Final score: ${score}. AL is proud: you are a Food Safety Champion!`;
+        setState("final");
+        return;
+      }
+      levelIndex += 1;
+      makeLevel(levelIndex);
+      setState("playing");
+    }
+
+    function drawCoverImage(img, x, y, w, h) {
+      const scale = Math.max(w / img.width, h / img.height);
+      const sw = w / scale;
+      const sh = h / scale;
+      const sx = (img.width - sw) / 2;
+      const sy = (img.height - sh) / 2;
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    function getAlphaBounds(img, key, sx, sy, sw, sh) {
+      if (alphaBoundsCache.has(key)) return alphaBoundsCache.get(key);
+      const c = document.createElement("canvas");
+      c.width = Math.ceil(sw);
+      c.height = Math.ceil(sh);
+      const cctx = c.getContext("2d");
+      cctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const data = cctx.getImageData(0, 0, c.width, c.height).data;
+      let minX = c.width;
+      let minY = c.height;
+      let maxX = 0;
+      let maxY = 0;
+      for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+          if (data[(y * c.width + x) * 4 + 3] > 10) {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+          }
+        }
+      }
+      const bounds = minX > maxX
+        ? { sx, sy, sw, sh }
+        : { sx: sx + minX, sy: sy + minY, sw: maxX - minX + 1, sh: maxY - minY + 1 };
+      alphaBoundsCache.set(key, bounds);
+      return bounds;
+    }
+
+    function drawThemedPlatform(p) {
+      if (art.platforms.complete && art.platforms.naturalWidth) {
+        const rowCount = 4;
+        const row = Math.min(rowCount - 1, levelIndex);
+        const rowH = art.platforms.naturalHeight / rowCount;
+        const bounds = getAlphaBounds(art.platforms, `platform-${row}`, 0, row * rowH, art.platforms.naturalWidth, rowH);
+        const drawH = 58;
+        ctx.drawImage(art.platforms, bounds.sx, bounds.sy, bounds.sw, bounds.sh, p.x, p.y, p.w, drawH);
+        return;
+      }
+      ctx.fillStyle = "#fff4c9";
+      roundedRect(p.x, p.y, p.w, p.h, 10, true);
+      ctx.fillStyle = "#4e9c73";
+      ctx.fillRect(p.x + 10, p.y + p.h - 4, p.w - 20, 4);
+    }
+
+    function drawFallbackBackground(level) {
+      const [sky, wall, accent] = level.palette;
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, sky);
+      grad.addColorStop(0.62, wall);
+      grad.addColorStop(1, "#7acb88");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(-cameraX * 0.25, 0);
+      for (let x = -80; x < levels[levelIndex].length + 240; x += 260) {
+        ctx.fillStyle = "rgba(255,255,255,0.74)";
+        roundedRect(x, 82, 138, 44, 22, true);
+        roundedRect(x + 64, 52, 116, 54, 28, true);
+        ctx.fillStyle = "rgba(255,248,232,0.76)";
+        roundedRect(x + 30, 205, 150, 82, 16, true);
+        ctx.fillStyle = accent;
+        ctx.fillRect(x + 48, 224, 112, 12);
+      }
+      ctx.restore();
+    }
+
+    function drawCafeBackground(level) {
+      if (art.bg.complete && art.bg.naturalWidth) {
+        drawCoverImage(art.bg, 0, 0, W, H);
+        ctx.fillStyle = "rgba(255, 248, 232, 0.08)";
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        drawFallbackBackground(level);
+      }
+
+      ctx.save();
+      ctx.translate(-cameraX, 0);
+      platforms.forEach(p => {
+        drawThemedPlatform(p);
+      });
+
+      const finishX = levels[levelIndex].length - 100;
+      ctx.fillStyle = "#16463c";
+      ctx.fillRect(finishX, groundY - 138, 8, 138);
+      ctx.fillStyle = "#f6bd38";
+      roundedRect(finishX + 8, groundY - 136, 96, 52, 8, true);
+      ctx.fillStyle = "#16463c";
+      ctx.font = "900 16px Trebuchet MS";
+      ctx.fillText("CHECK", finishX + 22, groundY - 104);
+      ctx.restore();
+    }
+
+    function roundedRect(x, y, w, h, r, fill) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      if (fill) ctx.fill(); else ctx.stroke();
+    }
+
+    function drawEntities(time) {
+      ctx.save();
+      ctx.translate(-cameraX, 0);
+      for (const e of entities) {
+        if (e.taken) continue;
+        const bob = e.type === "good" ? Math.sin(time / 260 + e.bob) * 5 : 0;
+        const yy = e.y + bob;
+        ctx.fillStyle = e.type === "good" ? "#eafff2" : "#ffe9e5";
+        ctx.strokeStyle = e.type === "good" ? "#0b8f5a" : "#c73b31";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(e.x, yy, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (e.type === "bad") {
+          ctx.fillStyle = e.dodge === "roll" ? "#fef3c7" : "#fee2e2";
+          ctx.strokeStyle = "#c73b31";
+          ctx.beginPath();
+          ctx.arc(e.x, yy, e.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#c73b31";
+          ctx.font = "900 12px Trebuchet MS";
+          ctx.textAlign = "center";
+          ctx.fillText(e.dodge === "roll" ? "ROLL" : "JUMP", e.x, yy - e.r - 8);
+          if (e.dodge === "roll") {
+            ctx.strokeStyle = "rgba(199, 59, 49, 0.72)";
+            ctx.beginPath();
+            ctx.moveTo(e.x - 34, yy + e.r + 18);
+            ctx.lineTo(e.x + 34, yy + e.r + 18);
+            ctx.stroke();
+          }
+        }
+        if (art.icons.complete && art.icons.naturalWidth && Number.isFinite(e.icon)) {
+          const cols = 4;
+          const cellW = art.icons.naturalWidth / cols;
+          const cellH = art.icons.naturalHeight / cols;
+          const sx = (e.icon % cols) * cellW;
+          const sy = Math.floor(e.icon / cols) * cellH;
+          const size = e.r * 1.85;
+          ctx.drawImage(art.icons, sx, sy, cellW, cellH, Math.round(e.x - size / 2), Math.round(yy - size / 2), Math.round(size), Math.round(size));
+        } else {
+          ctx.font = "28px Apple Color Emoji, Segoe UI Emoji, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(e.emoji, e.x, yy + 1);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawAL(time) {
+      if (art.al.complete && art.al.naturalWidth) {
+        const frameW = art.al.naturalWidth / 6;
+        const frameH = art.al.naturalHeight;
+        let frame = 0;
+        if (player.invuln > 0) frame = 5;
+        else if (player.rolling) frame = 1;
+        else if (!player.grounded) frame = 3;
+        else if (Math.abs(player.vx) > 0.55) frame = Math.floor(time / 130) % 2 ? 1 : 2;
+
+        const bounds = getAlphaBounds(art.al, `al-${frame}`, frame * frameW, 0, frameW, frameH);
+        const drawH = player.rolling ? 72 : 100;
+        const drawW = drawH * (bounds.sw / bounds.sh);
+        const px = player.x - cameraX + player.w / 2;
+        const py = player.y + player.h + 2;
+        ctx.save();
+        if (player.invuln > 0 && Math.floor(time / 80) % 2 === 0) ctx.globalAlpha = 0.58;
+        if (player.facing < 0) {
+          ctx.translate(px, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(art.al, bounds.sx, bounds.sy, bounds.sw, bounds.sh, Math.round(-drawW / 2), Math.round(py - drawH), Math.round(drawW), Math.round(drawH));
+        } else {
+          ctx.drawImage(art.al, bounds.sx, bounds.sy, bounds.sw, bounds.sh, Math.round(px - drawW / 2), Math.round(py - drawH), Math.round(drawW), Math.round(drawH));
+        }
+        ctx.restore();
+        return;
+      }
+
+      const x = player.x - cameraX;
+      const y = player.y;
+      const step = Math.sin(time / 95) * (Math.abs(player.vx) > 0.5 && player.grounded ? 1 : 0);
+      ctx.save();
+      ctx.translate(x + player.w / 2, y + player.h / 2);
+      if (player.invuln > 0 && Math.floor(time / 80) % 2 === 0) ctx.globalAlpha = 0.55;
+
+      ctx.fillStyle = "#1d4f91";
+      roundedRect(-18, -4, 36, 55, 13, true);
+      ctx.fillStyle = "#ffffff";
+      roundedRect(-29, 2, 14, 58, 8, true);
+      roundedRect(15, 2, 14, 58, 8, true);
+      ctx.fillStyle = "#16b5d5";
+      ctx.beginPath();
+      ctx.moveTo(19, 3);
+      ctx.quadraticCurveTo(78, 5, 72, 39);
+      ctx.quadraticCurveTo(45, 28, 16, 33);
+      ctx.fill();
+
+      ctx.strokeStyle = "#153f73";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-12, 45);
+      ctx.lineTo(-20 + step * 8, 78);
+      ctx.moveTo(12, 45);
+      ctx.lineTo(21 - step * 8, 78);
+      ctx.stroke();
+      ctx.strokeStyle = "#d48628";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(-20 + step * 8, 78);
+      ctx.lineTo(-26 + step * 8, 88);
+      ctx.moveTo(21 - step * 8, 78);
+      ctx.lineTo(27 - step * 8, 88);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f6b180";
+      ctx.beginPath();
+      ctx.arc(0, -31, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#214f91";
+      roundedRect(-27, -35, 54, 18, 9, true);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-10, -28, 3, 0, Math.PI * 2);
+      ctx.arc(10, -28, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#17355c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -18, 11, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      ctx.fillStyle = "#214f91";
+      ctx.beginPath();
+      ctx.arc(-22, -55, 18, 0, Math.PI * 2);
+      ctx.arc(0, -65, 25, 0, Math.PI * 2);
+      ctx.arc(24, -55, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#eafff2";
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(15, 30);
+      ctx.lineTo(0, 39);
+      ctx.lineTo(-15, 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#0b8f5a";
+      ctx.font = "900 13px Trebuchet MS";
+      ctx.textAlign = "center";
+      ctx.fillText("AL", 0, 30);
+      ctx.restore();
+    }
+
+    function draw(time) {
+      drawCafeBackground(levels[levelIndex]);
+      drawEntities(time);
+      drawAL(time);
+      if (gameState === "paused") {
+        ctx.fillStyle = "rgba(18, 51, 44, 0.34)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#fff8e8";
+        ctx.font = "900 48px Trebuchet MS";
+        ctx.textAlign = "center";
+        ctx.fillText("Paused", W / 2, H / 2);
+      }
+    }
+
+    function loop(time) {
+      const dt = Math.min(34, time - lastTime || 16);
+      lastTime = time;
+      update(dt);
+      draw(time);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function resetGame() {
+      levelIndex = 0;
+      score = 0;
+      makeLevel(levelIndex);
+      setState("playing");
+    }
+
+    document.addEventListener("keydown", event => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyA", "KeyD", "KeyW", "KeyS"].includes(event.code)) {
+        event.preventDefault();
+        keys.add(event.code);
+      }
+      if (event.code === "KeyP") togglePause();
+    });
+
+    document.addEventListener("keyup", event => keys.delete(event.code));
+    window.addEventListener("resize", syncViewportHeight, { passive: true });
+    window.addEventListener("orientationchange", () => setTimeout(syncViewportHeight, 250), { passive: true });
+    window.addEventListener("blur", releaseTouchControls);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) releaseTouchControls();
+    });
+
+    function togglePause() {
+      if (gameState === "playing") setState("paused");
+      else if (gameState === "paused") setState("playing");
+    }
+
+    document.getElementById("startBtn").addEventListener("click", resetGame);
+    document.getElementById("restartBtn").addEventListener("click", resetGame);
+    document.getElementById("playAgainBtn").addEventListener("click", resetGame);
+    document.getElementById("pauseBtn").addEventListener("click", togglePause);
+    musicBtn.addEventListener("click", toggleMusic);
+    musicVolume.addEventListener("input", updateMusicVolume);
+
+    function pressTouchControl(button, pointerId, code) {
+      button.setPointerCapture?.(pointerId);
+      button.classList.add("is-held");
+      touchCodes.set(pointerId, code);
+      keys.add(code);
+    }
+
+    function releaseTouchControl(button, pointerId) {
+      const code = touchCodes.get(pointerId);
+      if (code) {
+        keys.delete(code);
+        touchCodes.delete(pointerId);
+      }
+      button.classList.remove("is-held");
+    }
+
+    function releaseTouchControls() {
+      for (const code of touchCodes.values()) keys.delete(code);
+      touchCodes.clear();
+      document.querySelectorAll("[data-touch].is-held").forEach(button => button.classList.remove("is-held"));
+    }
+
+    document.querySelectorAll("[data-touch]").forEach(button => {
+      const code = button.dataset.touch === "left"
+        ? "ArrowLeft"
+        : button.dataset.touch === "right"
+          ? "ArrowRight"
+          : button.dataset.touch === "roll"
+            ? "ArrowDown"
+            : "Space";
+      button.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        pressTouchControl(button, event.pointerId, code);
+      });
+      button.addEventListener("pointerup", event => releaseTouchControl(button, event.pointerId));
+      button.addEventListener("pointercancel", event => releaseTouchControl(button, event.pointerId));
+      button.addEventListener("lostpointercapture", event => releaseTouchControl(button, event.pointerId));
+      button.addEventListener("contextmenu", event => event.preventDefault());
+    });
+
+    syncViewportHeight();
+    updateMusicVolume();
+    updateMusicButton();
+    makeLevel(0);
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
